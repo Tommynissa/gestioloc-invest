@@ -1,0 +1,129 @@
+{% extends "_layout.html" %}
+
+{% block title %}Dashboard Principal{% endblock %}
+
+{% block content %}
+<article class="card">
+    <div class="totals-grid">
+        <div>
+            <strong>Revenus ({{ month_names[current_month] }})</strong>
+            <span style="color: #43a047;">{{ "%.2f"|format(total_revenus_mois_en_cours) }}&nbsp;€</span>
+        </div>
+        <div>
+            <strong>Charges ({{ month_names[current_month] }})</strong>
+            <span style="color: #d32f2f;">{{ "%.2f"|format(total_charges_mois_en_cours) }}&nbsp;€</span>
+        </div>
+        <div>
+            <strong>Cash-Flow ({{ month_names[current_month] }})</strong>
+            {% if cash_flow_mois_en_cours >= 0 %}
+                <span style="color: #43a047;">+{{ "%.2f"|format(cash_flow_mois_en_cours) }}&nbsp;€</span>
+            {% else %}
+                <span style="color: #d32f2f;">{{ "%.2f"|format(cash_flow_mois_en_cours) }}&nbsp;€</span>
+            {% endif %}
+        </div>
+        <div> </div>
+
+        <div>
+            <strong>Coût Total Travaux</strong>
+            <span style="color: #d32f2f;">{{ "%.2f"|format(cout_total_travaux) }}&nbsp;€</span>
+        </div>
+        <div>
+            <strong>Total Revenus Locatifs</strong>
+            <span style="color: #43a047;">{{ "%.2f"|format(total_revenus) }}&nbsp;€</span>
+        </div>
+        <div>
+            <strong>Total Charges Courantes</strong>
+            <span style="color: #f57c00;">{{ "%.2f"|format(total_charges) }}&nbsp;€</span>
+        </div>
+        <div>
+            <strong>Bilan Global</strong>
+            {% if bilan_global >= 0 %}
+                <span style="color: #43a047;">+{{ "%.2f"|format(bilan_global) }}&nbsp;€</span>
+            {% else %}
+                <span style="color: #d32f2f;">{{ "%.2f"|format(bilan_global) }}&nbsp;€</span>
+            {% endif %}
+        </div>
+    </div>
+</article>
+
+<article class="card">
+    <details>
+        <summary>Afficher l'analyse par période</summary>
+        <form method="GET" action="{{ url_for('dashboard') }}" style="margin-top: 1rem;">
+            <div class="grid">
+                <label for="start_date">Date de début
+                    <input type="date" id="start_date" name="start_date" value="{{ start_date.strftime('%Y-%m-%d') }}">
+                </label>
+                <label for="end_date">Date de fin
+                    <input type="date" id="end_date" name="end_date" value="{{ end_date.strftime('%Y-%m-%d') }}">
+                </label>
+            </div>
+            <button type="submit">Afficher la Période</button>
+        </form>
+    </details>
+
+    <hr>
+    
+    <h4 style="text-align: center; color: var(--muted-color); font-style: italic; font-weight: 400;">Analyse de la Période : du {{ start_date.strftime('%d/%m/%Y') }} au {{ end_date.strftime('%d/%m/%Y') }}</h4>
+
+    <div class="totals-grid" style="margin-bottom: 2rem;">
+        <div>
+            <strong>Taux de Remplissage</strong>
+            <span>{{ "%.1f"|format(taux_remplissage) }}&nbsp;%</span>
+        </div>
+        <div>
+            <strong>Nuits Louées</strong>
+            <span>{{ total_nuits_louees }}</span>
+        </div>
+        <div>
+            <strong>Prix Moyen / Nuit (ADR)</strong>
+            <span>{{ "%.2f"|format(adr) }}&nbsp;€</span>
+        </div>
+        <div>
+            <strong>RevPAR</strong>
+            <span>{{ "%.2f"|format(revpar) }}&nbsp;€</span>
+        </div>
+    </div>
+
+    <h3>Cash-Flow ({{ annee_graphique }})</h3>
+    <canvas id="cashFlowChart"></canvas>
+</article>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const ctxCashFlow = document.getElementById('cashFlowChart');
+    if (ctxCashFlow) {
+        const cashFlowData = {{ cash_flow_annuel_data | tojson }};
+        const labels = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
+        
+        new Chart(ctxCashFlow, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Cash-Flow Mensuel',
+                    data: cashFlowData,
+                    backgroundColor: cashFlowData.map(value => value >= 0 ? 'rgba(75, 192, 192, 0.6)' : 'rgba(255, 99, 132, 0.6)'),
+                    borderColor: cashFlowData.map(value => value >= 0 ? 'rgba(75, 192, 192, 1)' : 'rgba(255, 99, 132, 1)'),
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) { return value + '€' }
+                        }
+                    }
+                }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

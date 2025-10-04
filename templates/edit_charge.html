@@ -1,0 +1,44 @@
+{% extends "_layout.html" %}
+
+{% block title %}Éditer une Charge Récurrente{% endblock %}
+
+{% block content %}
+<article class="card">
+    <header>
+        <h2>Éditer la Charge : {{ charge.description }}</h2>
+        <p>Montant actuel : {{ "%.2f"|format(charge.montant) }} € / {{ charge.frequence }} (depuis le {{ charge.date_charge.strftime('%d/%m/%Y') }})</p>
+    </header>
+    
+    <hr>
+    
+    <form action="{{ url_for('edit_charge', charge_id=charge.id) }}" method="POST">
+        <input type="hidden" name="action" value="end_recurrence">
+        <h3>1. Mettre fin à la récurrence</h3>
+        <label for="date_fin_recurrence">Cette charge s'arrêtera après le :</label>
+        <input type="date" id="date_fin_recurrence" name="date_fin_recurrence" required>
+        <button type="submit">Terminer la récurrence</button>
+    </form>
+    
+    <hr>
+    
+    <form action="{{ url_for('edit_charge', charge_id=charge.id) }}" method="POST">
+        <input type="hidden" name="action" value="change_rate">
+        <h3>2. Modifier le tarif à une date future</h3>
+        <div class="grid">
+            <label for="nouveau_montant">
+                Nouveau Montant (€)
+                <input type="number" id="nouveau_montant" name="nouveau_montant" step="0.01" required>
+            </label>
+            <label for="date_changement">
+                À partir du :
+                <input type="date" id="date_changement" name="date_changement" required>
+            </label>
+        </div>
+        <button type="submit">Changer le tarif</button>
+    </form>
+    
+    <hr>
+    
+    <a href="{{ url_for('location', year=charge.date_charge.year, month=charge.date_charge.month) }}" role="button" class="secondary outline">Annuler et retourner</a>
+</article>
+{% endblock %}

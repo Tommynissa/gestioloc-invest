@@ -1,0 +1,195 @@
+{% extends "_layout.html" %}
+
+{% block title %}Suivi Travaux{% endblock %}
+
+{% block content %}
+<h1 style="text-align: center; margin-top: 2rem;">Suivi des Travaux</h1>
+
+<div class="totals-grid">
+    <div>
+        <strong>Budget Total</strong>
+        <span>{{ "%.2f"|format(projet.budget_initial) }}&nbsp;€</span>
+    </div>
+    <div>
+        <strong>Dépensé</strong>
+        <span>{{ "%.2f"|format(cout_total_realise) }}&nbsp;€</span>
+    </div>
+    <div>
+        <strong>Engagement Total</strong>
+        {% if engagement_total <= projet.budget_initial %}
+            <span style="color: #43a047;">{{ "%.2f"|format(engagement_total) }}&nbsp;€</span>
+        {% else %}
+            <span style="color: #d32f2f;">{{ "%.2f"|format(engagement_total) }}&nbsp;€</span>
+        {% endif %}
+    </div>
+    <div>
+        <strong>Restant Engagé</strong>
+        {% if reste_a_depenser >= 0 %}
+            <span style="color: #43a047;">{{ "%.2f"|format(reste_a_depenser) }}&nbsp;€</span>
+        {% else %}
+            <span style="color: #d32f2f;">{{ "%.2f"|format(reste_a_depenser) }}&nbsp;€</span>
+        {% endif %}
+    </div>
+</div>
+
+<section class="grid">
+    <article class="card">
+        <h2>Suivi du Budget</h2>
+        <canvas id="budgetChart"></canvas>
+    </article>
+    <article class="card suivi-travaux-card">
+        <h2>Suivi des Tâches</h2>
+        {% if taches_a_faire %}
+        <ul>
+            {% for tache in taches_a_faire %}
+            <li style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                <span>{{ tache.description }}</span>
+                <div class="actions">
+                    <form action="{{ url_for('update_task_status', task_id=tache.id) }}" method="POST"><input type="hidden" name="status" value="validé"><button type="submit" class="outline">✔️</button></form>
+                    <form action="{{ url_for('update_task_status', task_id=tache.id) }}" method="POST"><input type="hidden" name="status" value="annulé"><button type="submit" class="secondary outline">❌</button></form>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p>👍 Aucune tâche en cours.</p>
+        {% endif %}
+        <details>
+            <summary>Ajouter une tâche</summary>
+            <form action="{{ url_for('add_task') }}" method="POST" style="margin-top: 1rem;">
+                <textarea name="description" placeholder="Ex: Contacter l'assurance..." required></textarea>
+                <button type="submit">Ajouter</button>
+            </form>
+        </details>
+    </article>
+</section>
+
+<article class="card">
+    <h2>Budget Prévisionnel / À Dépenser</h2>
+    <details>
+        <summary>Ajouter un poste au prévisionnel</summary>
+        <form action="{{ url_for('add_shopping_item') }}" method="POST" style="margin-top: 1rem;">
+            <div class="grid">
+                <input type="text" name="description" placeholder="Produit / Service à prévoir" required>
+                <input type="number" step="0.01" name="montant_estime" placeholder="Montant Estimé (€)" required>
+            </div>
+            <button type="submit">Ajouter</button>
+        </form>
+    </details>
+    <div class="table-container">
+        <table>
+            <tbody>
+                {% for item in liste_achats %}
+                <tr>
+                    <td>{{ item.description }}</td>
+                    <td>{{ "%.2f"|format(item.montant_estime) }} €</td>
+                    <td class="actions" style="text-align: right;">
+                        <a href="{{ url_for('convert_form', item_id=item.id) }}" role="button" title="Valider l'Achat">✔️</a>
+                        <a href="{{ url_for('edit_shopping_item', item_id=item.id) }}" role="button" class="secondary" title="Éditer">✏️</a>
+                        <form action="{{ url_for('delete_shopping_item', item_id=item.id) }}" method="POST" onsubmit="return confirm('Supprimer cet article ?');"><button class="contrast" title="Supprimer">🗑️</button></form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td><strong>Total Prévisionnel</strong></td>
+                    <td style="text-align: right;" colspan="2"><strong>{{ "%.2f"|format(cout_total_previsionnel) }}&nbsp;€</strong></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</article>
+
+<article class="card">
+    <h2>Dépenses Réalisées</h2>
+    <details>
+        <summary>Ajouter une dépense manuellement</summary>
+        <form action="{{ url_for('add_expense') }}" method="POST" enctype="multipart/form-data" style="margin-top: 1rem;">
+            <div class="grid">
+                <input type="text" name="description" placeholder="Description de la dépense" required>
+                <input type="number" step="0.01" name="montant" placeholder="Montant (€)" required>
+            </div>
+            <div class="grid">
+                <input type="date" name="date" required>
+                <select name="categorie" required>
+                    <option value="" disabled selected>Choisir une catégorie...</option>
+                    {% set categories = ["Gros Œuvre", "Plomberie / Chauffage", "Électricité", "Sols et Murs", "Cuisine", "Salle de bain", "Mobilier", "Décoration", "Main d'œuvre / Artisan", "Autre"] %}
+                    {% for cat in categories %}
+                        <option value="{{ cat }}">{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <label for="justificatif">Justificatif (facture, ticket)</label>
+            <input type="file" id="justificatif" name="justificatif">
+            <button type="submit">Enregistrer la Dépense</button>
+        </form>
+    </details>
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Date</th><th>Description</th><th>Catégorie</th><th>Montant</th><th>Justificatif</th><th style="text-align: right;">Actions</th></tr></thead>
+            <tbody>
+                {% for depense in depenses %}
+                <tr>
+                    <td>{{ depense.date_depense.strftime('%d-%m-%Y') }}</td>
+                    <td>{{ depense.description }}</td>
+                    <td>{{ depense.categorie }}</td>
+                    <td>{{ "%.2f"|format(depense.montant) }} €</td>
+                    <td>
+                        {% if depense.justificatif_filename %}
+                            <a href="{{ url_for('uploaded_file', filename=depense.justificatif_filename) }}" target="_blank">Voir</a>
+                        {% endif %}
+                    </td>
+                    <td class="actions" style="text-align: right;">
+                        <a href="{{ url_for('edit_expense', expense_id=depense.id) }}" role="button" class="secondary" title="Éditer">✏️</a>
+                        <form action="{{ url_for('delete_expense', expense_id=depense.id) }}" method="POST" onsubmit="return confirm('Supprimer cette dépense ?');"><button class="contrast" title="Supprimer">🗑️</button></form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="4"><strong>Total Dépensé</strong></td>
+                    <td style="text-align: right;" colspan="2"><strong>{{ "%.2f"|format(cout_total_realise) }}&nbsp;€</strong></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</article>
+
+<article class="card">
+    <details>
+        <summary><h2>Paramètres</h2></summary>
+        <div class="grid" style="margin-top: 1.5rem;">
+            <div>
+                <form action="{{ url_for('update_budget') }}" method="POST">
+                    <label for="new_budget">Modifier le Budget Initial</label>
+                    <input type="number" step="0.01" id="new_budget" name="new_budget" value="{{ projet.budget_initial }}" required>
+                    <button type="submit">Mettre à jour le budget</button>
+                </form>
+            </div>
+            <div>
+                <hgroup>
+                    <h3 style="color: #c62828;">Réinitialiser le Projet</h3>
+                    <p>Cette action est irréversible.</p>
+                </hgroup>
+                <form action="{{ url_for('reset_project') }}" method="POST" onsubmit="return confirm('Êtes-vous absolument certain de vouloir tout supprimer ? Cette action est définitive.');">
+                    <button class="contrast">Supprimer toutes les données</button>
+                </form>
+            </div>
+        </div>
+    </details>
+</article>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const ctxBar = document.getElementById('budgetChart');
+    if (ctxBar) {
+        const budgetInitial={{ projet.budget_initial }}; const coutRealise={{ cout_total_realise }}; const coutPrevisionnel={{ cout_total_previsionnel }}; const resteNonAlloue=budgetInitial - coutRealise - coutPrevisionnel;
+        new Chart(ctxBar, {type: 'bar', data: {labels: ['Budget'], datasets: [{label: 'Dépenses Réalisées', data: [coutRealise], backgroundColor: '#d32f2f'},{label: 'Prévisionnel', data: [coutPrevisionnel], backgroundColor: '#fbc02d'},{label: 'Budget Restant', data: [resteNonAlloue > 0 ? resteNonAlloue : 0], backgroundColor: '#4caf50'}]}, options: {indexAxis: 'y', scales: {x: {stacked: true, ticks: {callback: function(value) {return value + '€'}}}, y: {stacked: true}}, responsive: true, plugins: {legend: {position: 'top'}, annotation: {annotations: {budgetLine: {type: 'line', xMin: budgetInitial, xMax: budgetInitial, borderColor: 'black', borderWidth: 2, borderDash: [6, 6], label: {content: 'Budget', enabled: true, position: 'end', backgroundColor: 'rgba(0,0,0,0.6)'}}}}}}});
+    }
+});
+</script>
+{% endblock %}

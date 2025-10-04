@@ -1,0 +1,189 @@
+{% extends "_layout.html" %}
+
+{% block title %}Gestion Locative{% endblock %}
+
+{% block content %}
+<h1 style="text-align: center; margin-top: 2rem;">Gestion Locative</h1>
+
+<div class="totals-grid">
+    <div>
+        <strong>Revenus ({{ month_names[selected_month] }})</strong>
+        <span style="color: #43a047;">{{ "%.2f"|format(total_revenus_mois) }}&nbsp;€</span>
+    </div>
+    <div>
+        <strong>Charges ({{ month_names[selected_month] }})</strong>
+        <span style="color: #d32f2f;">{{ "%.2f"|format(total_charges_mois) }}&nbsp;€</span>
+    </div>
+    <div>
+        <strong>Cash-Flow ({{ month_names[selected_month] }})</strong>
+        {% if cash_flow_mois >= 0 %}
+            <span style="color: #43a047;">+{{ "%.2f"|format(cash_flow_mois) }}&nbsp;€</span>
+        {% else %}
+            <span style="color: #d32f2f;">{{ "%.2f"|format(cash_flow_mois) }}&nbsp;€</span>
+        {% endif %}
+    </div>
+</div>
+
+<form method="GET" action="{{ url_for('location') }}">
+    <div class="grid">
+        <label for="year">Année
+            <select id="year" name="year" onchange="this.form.submit()">
+                {% for year in available_years %}
+                    <option value="{{ year }}" {% if year == selected_year %}selected{% endif %}>{{ year }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label for="month">Mois
+            <select id="month" name="month" onchange="this.form.submit()">
+                {% for month_num in range(1, 13) %}
+                    <option value="{{ month_num }}" {% if month_num == selected_month %}selected{% endif %}>{{ month_names[month_num] }}</option>
+                {% endfor %}
+            </select>
+        </label>
+    </div>
+</form>
+
+<article class="card">
+    <h2>Revenus Locatifs</h2>
+    <details>
+        <summary>Ajouter un revenu manuellement</summary>
+        <form action="{{ url_for('add_revenue') }}" method="POST" style="margin-top: 1rem;">
+            <div class="grid">
+                <label>Description<input type="text" name="description" placeholder="Ex: Séjour M. Dupont" required></label>
+                <label>Montant perçu (€)<input type="number" step="0.01" name="montant" required></label>
+            </div>
+            <div class="grid">
+                <label>Date d'entrée<input type="date" name="date_debut"></label>
+                <label>Date de sortie<input type="date" name="date_fin"></label>
+            </div>
+             <div class="grid">
+                <label>Date de paiement (Optionnel)<input type="date" name="date_recette"></label>
+                <label>Source
+                    <select name="source" required>
+                        <option>Airbnb</option><option>Booking</option><option>Direct</option><option>Autre</option>
+                    </select>
+                </label>
+            </div>
+            <button type="submit">Enregistrer</button>
+        </form>
+    </details>
+    <details>
+        <summary>Importer un fichier CSV Airbnb</summary>
+        <form action="{{ url_for('import_revenues') }}" method="POST" enctype="multipart/form-data" style="margin-top: 1rem;">
+            <label for="csv_file">Fichier CSV Airbnb</label>
+            <input type="file" id="csv_file" name="csv_file" accept=".csv" required>
+            <button type="submit">Importer</button>
+        </form>
+    </details>
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Période du Séjour</th><th>Description</th><th>Source</th><th>Montant</th><th style="text-align: right;">Actions</th></tr></thead>
+            <tbody>
+                {% for revenu in revenus %}
+                <tr>
+                    <td>
+                        {% if revenu.date_debut and revenu.date_fin %}
+                            {{ revenu.date_debut.strftime('%d/%m') }} - {{ revenu.date_fin.strftime('%d/%m/%y') }}
+                        {% elif revenu.date_recette %}
+                            Payé le {{ revenu.date_recette.strftime('%d/%m/%Y') }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+                    <td>{{ revenu.description }}</td>
+                    <td>{{ revenu.source }}</td>
+                    <td>{{ "%.2f"|format(revenu.montant) }} €</td>
+                    <td class="actions" style="text-align: right;">
+                        <form action="{{ url_for('delete_revenue', revenue_id=revenu.id) }}" method="POST" onsubmit="return confirm('Supprimer ce revenu ?');"><button class="contrast" title="Supprimer">🗑️</button></form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="3"><strong>Total pour ce mois</strong></td>
+                    <td style="text-align: right;" colspan="2"><strong>{{ "%.2f"|format(total_revenus_mois) }}&nbsp;€</strong></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</article>
+
+<article class="card">
+    <h2>Charges Courantes</h2>
+    <details>
+        <summary>Ajouter une charge</summary>
+        <form action="{{ url_for('add_charge') }}" method="POST" style="margin-top: 1rem;">
+            <label for="charge_description">Description</label>
+            <input list="charges-communes" id="charge_description" name="description" placeholder="Ex: Crédit, Assurance, etc." required>
+            <datalist id="charges-communes">
+                <option value="Crédit Immobilier"><option value="Charges de copropriété"><option value="Assurance PNO"><option value="Taxe Foncière"><option value="Électricité"><option value="Eau"><option value="Gaz"><option value="Internet / TV"><option value="Frais de gestion"><option value="Entretien / Réparation">
+            </datalist>
+            <div class="grid">
+                <label for="charge_montant">Montant (€)<input type="number" id="charge_montant" step="0.01" name="montant" required></label>
+                <label for="charge_date">Date de Début<input type="date" id="charge_date" name="date_charge" required></label>
+            </div>
+            <label for="charge_type">Type de Charge</label>
+            <select id="charge_type" name="type_charge" required>
+                <option value="Ponctuelle" selected>Ponctuelle</option>
+                <option value="Fixe">Fixe (récurrente)</option>
+            </select>
+            <div id="frequence_div" style="display: none;">
+                <label for="charge_frequence">Fréquence</label>
+                <select id="charge_frequence" name="frequence">
+                    <option value="Mensuelle">Mensuelle</option>
+                    <option value="Trimestrielle">Trimestrielle</option>
+                    <option value="Annuelle">Annuelle</option>
+                </select>
+            </div>
+            <button type="submit">Enregistrer</button>
+        </form>
+    </details>
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Date</th><th>Description</th><th>Type</th><th>Montant</th><th style="text-align: right;">Actions</th></tr></thead>
+            <tbody>
+                {% for charge in charges %}
+                <tr>
+                    <td>{{ charge.date_charge.strftime('%d/%m/%Y') }}</td>
+                    <td>{{ charge.description }} {% if charge.frequence %}({{ charge.frequence }}){% endif %}</td>
+                    <td>{{ charge.type_charge }}</td>
+                    <td>{{ "%.2f"|format(charge.montant) }} €</td>
+                    <td class="actions" style="text-align: right;">
+                        {% if charge.type_charge == 'Fixe' %}
+                        <a href="{{ url_for('edit_charge', charge_id=charge.id) }}" role="button" class="secondary" title="Éditer la récurrence">✏️</a>
+                        {% endif %}
+                        <form action="{{ url_for('delete_charge', charge_id=charge.id) }}" method="POST" onsubmit="return confirm('Supprimer cette charge ?');"><button class="contrast" title="Supprimer">🗑️</button></form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+             <tfoot>
+                <tr>
+                    <td colspan="3"><strong>Total pour ce mois</strong></td>
+                    <td style="text-align: right;" colspan="2"><strong>{{ "%.2f"|format(total_charges_mois) }}&nbsp;€</strong></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</article>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const chargeTypeSelect = document.getElementById('charge_type');
+    const frequenceDiv = document.getElementById('frequence_div');
+    if(chargeTypeSelect && frequenceDiv) {
+        chargeTypeSelect.addEventListener('change', function() {
+            if (this.value === 'Fixe') {
+                frequenceDiv.style.display = 'block';
+            } else {
+                frequenceDiv.style.display = 'none';
+            }
+        });
+    }
+});
+</script>
+{% endblock %}
